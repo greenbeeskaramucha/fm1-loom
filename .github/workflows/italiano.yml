@@ -40,5 +40,10 @@ jobs:
         export UPKR="$RUNNER_TEMP/upkr/bin/upkr"
         mkdir -p build/release-assets
         ./build.sh 2>&1 | tee build/release-assets/compilazione.txt
+        # le righe sulle dimensioni, leggibili anche senza scaricare il registro
+        summary=$(grep -iE 'byte|free|flash|slot|room|ram|[0-9] ?[kK]i?B|%' build/release-assets/compilazione.txt | tail -40)
+        summary="$summary"$'\n'"$(stat -c '%s %n' app/build/loom*.bin app/build/loom*.fwsc)"
+        summary=${summary//'%'/'%25'}
+        echo "::notice title=spazio::${summary//$'\n'/'%0A'}"
         cp app/build/loom.fwsc app/build/loom-res.bin build/release-assets/
       packages: build/release-assets/*
