@@ -8270,8 +8270,45 @@ static void autosave(void)
     else
         ui.act_t = plat_ms();                    /* (a failed or held write: try again later) */
 }
+/* TATER: prova, una sola scheda in italiano all'accensione; OCT+ la chiude (solo sulla macchina) */
+#ifndef PLAT_HOST
+void ui_redraw(void);
+static uint8_t tater_card;                       /* 0 da disegnare, 1 sullo schermo, 2 chiusa */
+static int tater_card_frame(void)
+{
+    const uint32_t up = 1u << B_OCTUP, btn = plat_buttons();
+    if (tater_card == 2)
+        return 0;
+    if (tater_card && (btn & up)) {
+        tater_card = 2;
+        ui.btn = btn;                            /* (la pressione non arriva a LOOM) */
+        ui.btn_used |= up;
+        lcd_fill(0, 0, 240, 240, K_BG);
+        ui_redraw();
+        return 0;
+    }
+    if (!tater_card) {
+        for (uint32_t y = 0; y < 240; y += 60) {
+            cv_begin(240, 60, 0x0000);
+            cv_oy = -(int32_t)y;
+            text_c(120, 60, &FONT_L, "Ciao!", 0xFFFF);
+            text_c(120, 120, &FONT_M, "Lezione di prova", 0xFFFF);
+            text_c(120, 190, &FONT_M, "Premi OCT+", 0xFFFF);
+            cv_oy = 0;
+            cv_blit(0, y);
+        }
+        tater_card = 1;
+    }
+    return 1;
+}
+#endif
+
 void ui_frame(void)
 {
+#ifndef PLAT_HOST
+    if (tater_card_frame())
+        return;
+#endif
 #if LOOM_CARD
     card_pick_tick();
 #if LOOM_CARD
