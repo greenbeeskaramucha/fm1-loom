@@ -3612,12 +3612,12 @@ static void slot_hint(char *t, int pg)
 }
 /* "KEYS play" with no track named on the page: the one they play after it, "KEYS play T3" (bot_part draws it as the
  * header's pill, #114) */
-static int keys_play(const char *s, uint32_t n) { return n >= 9 && !memcmp(s, "KEYS play", 9); }
+static int keys_play(const char *s, uint32_t n) { return n >= 11 && !memcmp(s, "TASTI suona", 11); }
 static void foot_trk(char *t)
 {
     const uint32_t n = s_len(t);
     const int trk = sel_trk();                       /* (COND, THROW and WEAVE: their own keys; an FX track's play the last) */
-    if (page_proj() && !lst.open && n >= 9 && keys_play(t + n - 9, 9))
+    if (page_proj() && !lst.open && n >= 11 && keys_play(t + n - 11, 11))
         s_cat2(t + n, " ", TRACK_NAME[fx_trk(trk) ? inst_trk() : trk]);
 }
 static int list_proj(void)                           /* the saved project the list is on (PROJECTS), from 0; -1 none */
@@ -3849,7 +3849,8 @@ static void enc_line(char *t)
 #define BOT_W 240
 #define BOT_PARTS 8
 static const char *const CTL_WORD[] = {"SELECT", "ALGO", "PRESET", "SEL", "HOME", "REC", "PLAY", "OCT", "KEYS", "WHITE",
-                                       "BLACK", "SAVE", "EDIT", "SEQ", "ENV", "FX", "LFO", "ARP", "GLO", "KNOBS"};
+                                       "BLACK", "SAVE", "EDIT", "SEQ", "ENV", "FX", "LFO", "ARP", "GLO", "KNOBS",
+                                       "TASTI", "BIANCHI", "NERI"};
 static int ctl_is(const char *s, uint32_t n)
 {
     for (uint32_t i = 0; i < sizeof CTL_WORD / sizeof CTL_WORD[0]; i++) {
@@ -3921,10 +3922,10 @@ static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const f
             return x - x0;
         x += BOT_JOB;
     }
-    const char *pill = c && n >= 12 && keys_play(s, n) && s[9] == ' ' ? s + 10 : 0;   /* "KEYS play T3": the track in its pill */
-    const uint32_t pn = pill ? n - 10 : 0;
+    const char *pill = c && n >= 14 && keys_play(s, n) && s[11] == ' ' ? s + 12 : 0;   /* "KEYS play T3": the track in its pill */
+    const uint32_t pn = pill ? n - 12 : 0;
     if (pill)
-        n = 10;
+        n = 12;
     for (i = 0; c + i < n && i < sizeof b - 1u; i++)
         b[i] = s[c + i];
     b[i] = 0;
@@ -3987,6 +3988,47 @@ static void bot_line(const bot_t *p, int a, int b, int32_t y, const felucca_font
     for (int i = a; i < b; i++)
         x += bot_part(x, y, p->s[i], p->n[i], job, 1) + gap;
 }
+/* TATER: lezione 1 (la batteria): le due righe in basso dicono cosa fare, le luci lampeggiano sui tasti */
+#if !defined(PLAT_HOST) || defined(TATER_SIM)
+#define TATER 1
+#endif
+#ifdef TATER
+static uint8_t tl_step;                              /* 0 spenta, 1..9 il passo della lezione */
+static const char *const TL_TEXT[10][2] = {
+    {"Premi SEQ e gira", "ALGORITHM fino a T1"},
+    {"Premi SEQ e gira", "ALGORITHM fino a T1"},
+    {"Premi il tasto nero 1", "e' la cassa"},
+    {"Cassa: tasti bianchi", "1, 5, 9, 13"},
+    {"Premi il tasto nero 2", "e' il rullante"},
+    {"Rullante: tasti bianchi", "5 e 13"},
+    {"Premi il tasto nero 3", "e' il charleston"},
+    {"Charleston: bianchi", "uno si' e uno no"},
+    {"Ora premi PLAY", "e ascolta"},
+    {"Bravo! Il tuo primo ritmo", "OCT- per chiudere"},
+};
+static int tl_home(void) { return steps_page(ui.page) && sel_trk() == 0 && is_drum(0); }
+static uint32_t tl_missing(void)                     /* i passi (bit 0..15) ancora da mettere */
+{
+    const uint32_t want = tl_step == 3 ? 0x1111u : tl_step == 5 ? 0x1010u : tl_step == 7 ? 0x5555u : 0u;
+    uint32_t m = 0;
+    for (int i = 0; want && i < 16; i++)
+        if ((want >> i & 1u) && !kit_has(pst(tpat(0), i), (tl_step - 1) / 2))
+            m |= 1u << i;
+    return m;
+}
+static void tl_footer(void)
+{
+    const int n = tl_step < 9 && !tl_home() ? 0 : tl_step;
+    const uint32_t h = 0x7A7E0000u + (uint32_t)n;
+    if (h == ui.sig[4])
+        return;
+    ui.sig[4] = h;
+    cv_begin(240, 240 - ENC_Y, K_BG);
+    text_c(120, 0, &FONT_S, TL_TEXT[n][0], 0xFFFF);
+    text_c(120, 16, &FONT_S, TL_TEXT[n][1], 0xFFFF);
+    cv_blit(0, ENC_Y);
+}
+#endif
 static __attribute__((noinline)) void draw_footer_as(void);
 static void draw_footer(void)                        /* the hints keep today's faces in large type: they are hints */
 {
@@ -4001,6 +4043,12 @@ static __attribute__((noinline)) void draw_footer_as(void)
     int list = lst.open && !ui.card, ne = 0, split = -1, k;
     const felucca_font_t *job = &FONT_S;
     bot_t p;
+#ifdef TATER
+    if (tl_step && !list) {
+        tl_footer();
+        return;
+    }
+#endif
     uint32_t h = hash_tag((uint32_t)list);
     page_footer(t);
     enc_line(e);
@@ -4018,7 +4066,7 @@ static __attribute__((noinline)) void draw_footer_as(void)
             char *e2 = c;
             while (*e2 && *e2 != '|')
                 e2++;
-            if (!(e2 - c == 22 && c[0] == 'h' && c[5] == 'a' && c[7] == 'b')) {
+            if (!(e2 - c == 21 && c[0] == 't' && c[6] == 'u' && c[9] == 't')) {
                 if (o != t)
                     *o++ = '|';
                 while (c < e2)
@@ -4598,7 +4646,7 @@ static void list_mod(void)
 }
 static void list_paste(int ok, const char *what)   /* PASTE: whole or its locks only; nothing of the kind copied: dimmed */
 {
-    list_add_b(ACTION_NAME_OFF[A_PASTE], !ok ? "nothing copied" : ui.pick_paste & 1u ? "locks only" : what,
+    list_add_b(ACTION_NAME_OFF[A_PASTE], !ok ? "niente di copiato" : ui.pick_paste & 1u ? "solo lock" : what,
              ok ? LK_PICK : LK_ACTION, A_PASTE);
     if (!ok)
         list_off();
@@ -4622,7 +4670,7 @@ static void list_steps(int trk)
     if (is_drum(trk)) {                              /* the key shown, alone: "CLEAR HAT" (a tester: the hats cleared
                                                       * at once, 2026-12-15) */
         static char cs_t[20];
-        char *e = s_cat(cs_t, "CLEAR ");
+        char *e = s_cat(cs_t, "CANCELLA ");
         for (const char *n = DL_SOUND_NAME[ui.dsound % DL_NSOUND]; *n; n++)
             *e++ = *n >= 'a' && *n <= 'z' ? (char)(*n - 32) : *n;
         *e = 0;

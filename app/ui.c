@@ -7212,6 +7212,9 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
+#if !defined(PLAT_HOST) || defined(TATER_SIM)
+static void tl_lights(uint32_t *b, uint32_t *k);
+#endif
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -7399,6 +7402,9 @@ static void leds(void)
             }
         }
     }
+#ifdef TATER
+    tl_lights(&b, &k);
+#endif
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
     plat_lights_mid(0, mid & ~k);
 }
@@ -8270,42 +8276,86 @@ static void autosave(void)
     else
         ui.act_t = plat_ms();                    /* (a failed or held write: try again later) */
 }
-/* TATER: prova, una sola scheda in italiano all'accensione; OCT+ la chiude (solo sulla macchina) */
-#ifndef PLAT_HOST
+/* TATER: la scheda d'inizio e l'avanzamento della lezione 1 */
+#ifdef TATER
 void ui_redraw(void);
 static uint8_t tater_card;                       /* 0 da disegnare, 1 sullo schermo, 2 chiusa */
 static int tater_card_frame(void)
 {
-    const uint32_t up = 1u << B_OCTUP, btn = plat_buttons();
+    const uint32_t up = 1u << B_OCTUP, dn = 1u << B_OCTDN, btn = plat_buttons();
     if (tater_card == 2)
         return 0;
-    if (tater_card && (btn & up)) {
+    if (tater_card && (btn & (up | dn))) {
         tater_card = 2;
+        tl_step = btn & up ? 1 : 0;              /* OCT+ inizia, OCT- salta */
         ui.btn = btn;                            /* (la pressione non arriva a LOOM) */
-        ui.btn_used |= up;
+        ui.btn_used |= btn & (up | dn);
         lcd_fill(0, 0, 240, 240, K_BG);
         ui_redraw();
         return 0;
     }
     if (!tater_card) {
-        for (uint32_t y = 0; y < 240; y += 60) {
-            cv_begin(240, 60, 0x0000);
-            cv_oy = -(int32_t)y;
-            text_c(120, 60, &FONT_L, "Ciao!", 0xFFFF);
-            text_c(120, 120, &FONT_M, "Lezione di prova", 0xFFFF);
-            text_c(120, 190, &FONT_M, "Premi OCT+", 0xFFFF);
-            cv_oy = 0;
-            cv_blit(0, y);
+        static const struct { const char *t; uint8_t y, big; } R[] = {
+            {"Lezione 1", 40, 1}, {"La batteria", 90, 0}, {"OCT+ inizia", 160, 0}, {"OCT- salta", 195, 0}};
+        lcd_fill(0, 0, 240, 240, 0x0000);
+        for (uint32_t i = 0; i < 4; i++) {
+            cv_begin(240, 36, 0x0000);
+            text_c(120, 4, R[i].big ? &FONT_L : &FONT_M, R[i].t, 0xFFFF);
+            cv_blit(0, R[i].y);
         }
         tater_card = 1;
     }
     return 1;
 }
+static void tl_tick(void)
+{
+    const uint32_t btn = plat_buttons(), keys = plat_keys();
+    const uint32_t both = 1u << B_OCTUP | 1u << B_OCTDN;
+    int done = 0;
+    if (!tl_step)
+        return;
+    if ((btn & both) == both || (tl_step == 9 && (btn & 1u << B_OCTDN))) {   /* i due OCT insieme: esci */
+        tl_step = 0;
+        ui.sig[4] = 0;
+        return;
+    }
+    if (tl_step == 1)
+        done = tl_home();
+    else if (tl_step == 2 || tl_step == 4 || tl_step == 6)
+        done = tl_home() && (keys >> BLACK_K[tl_step / 2 - 1] & 1u);
+    else if (tl_step == 3 || tl_step == 5 || tl_step == 7)
+        done = tl_home() && !tl_missing();
+    else if (tl_step == 8)
+        done = playing();
+    if (done)
+        tl_step++;
+}
+static void tl_lights(uint32_t *b, uint32_t *k)  /* il tasto da premere lampeggia */
+{
+    const int on = plat_ms() / 250u & 1u;
+    uint32_t mb = 0, mk = 0;
+    if (!tl_step)
+        return;
+    if (tl_step < 9 && !tl_home())
+        mb = 1u << B_SEQ;
+    else if (tl_step == 2 || tl_step == 4 || tl_step == 6)
+        mk = 1u << BLACK_K[tl_step / 2 - 1];
+    else if (tl_step == 8)
+        mb = 1u << B_PLAY;
+    else {
+        const uint32_t m = tl_missing();
+        for (int i = 0; i < 16; i++)
+            if (m >> i & 1u)
+                mk |= 1u << WHITE_K[i];
+    }
+    *b = on ? *b | mb : *b & ~mb;
+    *k = on ? *k | mk : *k & ~mk;
+}
 #endif
 
 void ui_frame(void)
 {
-#ifndef PLAT_HOST
+#ifdef TATER
     if (tater_card_frame())
         return;
 #endif
@@ -8392,6 +8442,9 @@ void ui_frame(void)
     autosave();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
     play_notes_take();                           /* selected track's held pitches, once a frame, for the screen */
+#ifdef TATER
+    tl_tick();
+#endif
     draw_header();
     draw_page();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */

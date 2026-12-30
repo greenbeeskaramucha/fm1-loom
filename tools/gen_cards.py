@@ -941,6 +941,17 @@ STRS_OPT = [
 ]
 
 
+# Italiano (tools/italiano.py)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import italiano
+CARDS = italiano.cards(CARDS)
+ACTIONS = [italiano.tr(s) for s in ACTIONS]
+ABOUT = [italiano.tr(s) for s in ABOUT]
+STRS_CORE = [(n, italiano.tr(s)) for n, s in STRS_CORE]
+STRS_CARD = [(n, italiano.tr(s)) for n, s in STRS_CARD]
+STRS_OPT = [(n, italiano.tr(s)) for n, s in STRS_OPT]
+
+
 def train_bpe(raw_chunks):
     """Train 128-token BPE (codes 128..255) over printable 7-bit ASCII chunks, never crossing NUL."""
     seqs = []
