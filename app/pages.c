@@ -3988,46 +3988,10 @@ static void bot_line(const bot_t *p, int a, int b, int32_t y, const felucca_font
     for (int i = a; i < b; i++)
         x += bot_part(x, y, p->s[i], p->n[i], job, 1) + gap;
 }
-/* TATER: lezione 1 (la batteria): le due righe in basso dicono cosa fare, le luci lampeggiano sui tasti */
+/* TATER: le lezioni (lezioni.c, incluso da ui.c) */
 #if !defined(PLAT_HOST) || defined(TATER_SIM)
 #define TATER 1
-#endif
-#ifdef TATER
-static uint8_t tl_step;                              /* 0 spenta, 1..9 il passo della lezione */
-static const char *const TL_TEXT[10][2] = {
-    {"Premi SEQ e gira", "ALGORITHM fino a T1"},
-    {"Premi SEQ e gira", "ALGORITHM fino a T1"},
-    {"Premi il tasto nero 1", "e' la cassa"},
-    {"Cassa: tasti bianchi", "1, 5, 9, 13"},
-    {"Premi il tasto nero 2", "e' il rullante"},
-    {"Rullante: tasti bianchi", "5 e 13"},
-    {"Premi il tasto nero 3", "e' il charleston"},
-    {"Charleston: bianchi", "uno si' e uno no"},
-    {"Ora premi PLAY", "e ascolta"},
-    {"Bravo! Il tuo primo ritmo", "OCT- per chiudere"},
-};
-static int tl_home(void) { return steps_page(ui.page) && sel_trk() == 0 && is_drum(0); }
-static uint32_t tl_missing(void)                     /* i passi (bit 0..15) ancora da mettere */
-{
-    const uint32_t want = tl_step == 3 ? 0x1111u : tl_step == 5 ? 0x1010u : tl_step == 7 ? 0x5555u : 0u;
-    uint32_t m = 0;
-    for (int i = 0; want && i < 16; i++)
-        if ((want >> i & 1u) && !kit_has(pst(tpat(0), i), (tl_step - 1) / 2))
-            m |= 1u << i;
-    return m;
-}
-static void tl_footer(void)
-{
-    const int n = tl_step < 9 && !tl_home() ? 0 : tl_step;
-    const uint32_t h = 0x7A7E0000u + (uint32_t)n;
-    if (h == ui.sig[4])
-        return;
-    ui.sig[4] = h;
-    cv_begin(240, 240 - ENC_Y, K_BG);
-    text_c(120, 0, &FONT_S, TL_TEXT[n][0], 0xFFFF);
-    text_c(120, 16, &FONT_S, TL_TEXT[n][1], 0xFFFF);
-    cv_blit(0, ENC_Y);
-}
+static int tl_footer(void);
 #endif
 static __attribute__((noinline)) void draw_footer_as(void);
 static void draw_footer(void)                        /* the hints keep today's faces in large type: they are hints */
@@ -4044,10 +4008,8 @@ static __attribute__((noinline)) void draw_footer_as(void)
     const felucca_font_t *job = &FONT_S;
     bot_t p;
 #ifdef TATER
-    if (tl_step && !list) {
-        tl_footer();
+    if (!list && tl_footer())
         return;
-    }
 #endif
     uint32_t h = hash_tag((uint32_t)list);
     page_footer(t);

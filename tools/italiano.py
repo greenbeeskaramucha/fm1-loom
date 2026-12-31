@@ -3,6 +3,7 @@
 I nomi dei pulsanti (SEL, HOME, ALGO, KNOB, OCT...) e i termini musicali restano in inglese."""
 
 T = """
+ takes no effects= senza effetti
 ALGO change engine=ALGO cambia engine
 ALGO change|HOME back=ALGO cambia|HOME esci
 ALGO change|SEL targets=ALGO cambia|SEL bersagli

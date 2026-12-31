@@ -7212,7 +7212,7 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
-#if !defined(PLAT_HOST) || defined(TATER_SIM)
+#ifdef TATER
 static void tl_lights(uint32_t *b, uint32_t *k);
 #endif
 static void leds(void)
@@ -8276,87 +8276,16 @@ static void autosave(void)
     else
         ui.act_t = plat_ms();                    /* (a failed or held write: try again later) */
 }
-/* TATER: la scheda d'inizio e l'avanzamento della lezione 1 */
+/* TATER: la scheda d'inizio e le lezioni */
 #ifdef TATER
 void ui_redraw(void);
-static uint8_t tater_card;                       /* 0 da disegnare, 1 sullo schermo, 2 chiusa */
-static int tater_card_frame(void)
-{
-    const uint32_t up = 1u << B_OCTUP, dn = 1u << B_OCTDN, btn = plat_buttons();
-    if (tater_card == 2)
-        return 0;
-    if (tater_card && (btn & (up | dn))) {
-        tater_card = 2;
-        tl_step = btn & up ? 1 : 0;              /* OCT+ inizia, OCT- salta */
-        ui.btn = btn;                            /* (la pressione non arriva a LOOM) */
-        ui.btn_used |= btn & (up | dn);
-        lcd_fill(0, 0, 240, 240, K_BG);
-        ui_redraw();
-        return 0;
-    }
-    if (!tater_card) {
-        static const struct { const char *t; uint8_t y, big; } R[] = {
-            {"Lezione 1", 40, 1}, {"La batteria", 90, 0}, {"OCT+ inizia", 160, 0}, {"OCT- salta", 195, 0}};
-        lcd_fill(0, 0, 240, 240, 0x0000);
-        for (uint32_t i = 0; i < 4; i++) {
-            cv_begin(240, 36, 0x0000);
-            text_c(120, 4, R[i].big ? &FONT_L : &FONT_M, R[i].t, 0xFFFF);
-            cv_blit(0, R[i].y);
-        }
-        tater_card = 1;
-    }
-    return 1;
-}
-static void tl_tick(void)
-{
-    const uint32_t btn = plat_buttons(), keys = plat_keys();
-    const uint32_t both = 1u << B_OCTUP | 1u << B_OCTDN;
-    int done = 0;
-    if (!tl_step)
-        return;
-    if ((btn & both) == both || (tl_step == 9 && (btn & 1u << B_OCTDN))) {   /* i due OCT insieme: esci */
-        tl_step = 0;
-        ui.sig[4] = 0;
-        return;
-    }
-    if (tl_step == 1)
-        done = tl_home();
-    else if (tl_step == 2 || tl_step == 4 || tl_step == 6)
-        done = tl_home() && (keys >> BLACK_K[tl_step / 2 - 1] & 1u);
-    else if (tl_step == 3 || tl_step == 5 || tl_step == 7)
-        done = tl_home() && !tl_missing();
-    else if (tl_step == 8)
-        done = playing();
-    if (done)
-        tl_step++;
-}
-static void tl_lights(uint32_t *b, uint32_t *k)  /* il tasto da premere lampeggia */
-{
-    const int on = plat_ms() / 250u & 1u;
-    uint32_t mb = 0, mk = 0;
-    if (!tl_step)
-        return;
-    if (tl_step < 9 && !tl_home())
-        mb = 1u << B_SEQ;
-    else if (tl_step == 2 || tl_step == 4 || tl_step == 6)
-        mk = 1u << BLACK_K[tl_step / 2 - 1];
-    else if (tl_step == 8)
-        mb = 1u << B_PLAY;
-    else {
-        const uint32_t m = tl_missing();
-        for (int i = 0; i < 16; i++)
-            if (m >> i & 1u)
-                mk |= 1u << WHITE_K[i];
-    }
-    *b = on ? *b | mb : *b & ~mb;
-    *k = on ? *k | mk : *k & ~mk;
-}
+#include "lezioni.c"
 #endif
 
 void ui_frame(void)
 {
 #ifdef TATER
-    if (tater_card_frame())
+    if (tl_card_frame())
         return;
 #endif
 #if LOOM_CARD
@@ -8365,6 +8294,9 @@ void ui_frame(void)
     if (cfb.on && (!lst.open || ui.page != cfb_page || plat_sd_state() != 1))
         fb_done();                                 /* (another page, the list closed, the card out) */
 #endif
+#endif
+#ifdef TATER
+    tl_tick();                                   /* (prima di input: in fondo a una lezione OCT e' suo) */
 #endif
     input();
 #if FM1B_MAPPS
@@ -8442,9 +8374,6 @@ void ui_frame(void)
     autosave();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
     play_notes_take();                           /* selected track's held pitches, once a frame, for the screen */
-#ifdef TATER
-    tl_tick();
-#endif
     draw_header();
     draw_page();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */

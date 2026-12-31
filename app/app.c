@@ -9,6 +9,7 @@
 #include "engine.c"
 #include "cuts.c"
 #include "project.c"
+#include "italiano_ui.c"                             /* le scritte in italiano al disegno */
 #include "pages.c"
 #include "ui.c"
 #include "midicc.c"
