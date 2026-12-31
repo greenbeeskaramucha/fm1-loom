@@ -1,239 +1,406 @@
 /* SPDX-License-Identifier: MPL-2.0
- * Le lezioni in italiano (idea di TATER, codice nuovo): una scheda all'accensione, poi le due righe in basso dicono
- * cosa fare, le luci lampeggiano sui tasti e il passo avanza da solo. Incluso da ui.c. Solo ASCII. */
+ * Il corso in italiano (idea di TATER, codice nuovo): menu dei capitoli, schede di spiegazione, passi guidati (le due
+ * righe in basso e le luci), riassunto alla fine di ogni capitolo. I testi: corso/corso.txt. Incluso da ui.c. */
 
-enum { L_GO,      /* sul Steps della traccia t */
-       L_KEY,     /* tasto nero m (da 0) sul Steps della traccia t */
-       L_KIT,     /* i passi m del suono t (da 1) della batteria */
-       L_STEPS,   /* i passi m della traccia t pieni */
-       L_HOLD,    /* SEQ tenuto + tanti tasti quanti i bit di m (si illuminano) */
-       L_CHORD,   /* un accordo (3 note) sul passo 1 della traccia t */
-       L_TRICK,   /* un trucco sul passo 7 della traccia t */
-       L_PLAY,    /* la musica suona */
-       L_PAGE,    /* la pagina t, aperta col pulsante m */
-       L_THROW,   /* sulla pagina Throws, tasto bianco t (da 0) tenuto */
-       L_SCENE,   /* la scena t (da 0), tasto bianco t */
-       L_MUTE,    /* la traccia 1 muta nella scena */
-       L_SAVE,    /* SAVE premuto */
-       L_END };
+enum { K_CARD, K_SUM, K_TRK, K_PLAY, K_STOP, K_ENC, K_PAGE, K_GROUP, K_BTN, K_TEMPO, K_KIT, K_BLACK, K_SCENE,
+       K_MUTED, K_UNMUTED, K_CHORD, K_TRICK, K_THROW, K_TRACK, K_KEYS, K_NEWPAT, K_SONG, K_STEPS, K_NOSTEPS,
+       K_HOLD, K_STEPKNOB, K_BOTH };
+typedef struct { uint16_t txt; uint8_t k, on; uint16_t m; } lstep_t;   /* on: prima sul Steps di quella traccia (9 COND) */
+#include "corso.h"
 
-typedef struct { const char *a, *b; uint8_t k, t; uint16_t m; } lstep_t;
+enum { T_OFF, T_MENU, T_CARD, T_DO, T_PAUSE };
+static uint8_t tl_mode = T_MENU, tl_les, tl_armed, tl_drawn, tl_ok, tl_turn[NE], tl_nkeys;
+static uint16_t tl_i;                          /* il passo (indice in C_STEP) */
+static uint32_t tl_t, tl_keys, tl_btns;        /* quando il passo e' iniziato (o riuscito); premuti da allora */
+static char tl_buf[160];
 
-#define ST(...) static const lstep_t __VA_ARGS__
-#define FINE(msg) {msg, "OCT+ avanti  OCT- chiudi", L_END, 0, 0}
-ST(L1[]) = {
-    {"Premi SEQ e gira", "ALGORITHM fino a T1", L_GO, 0, 0},
-    {"Premi il tasto nero 1", "e' la cassa", L_KEY, 0, 0},
-    {"Cassa: tasti bianchi", "1, 5, 9, 13", L_KIT, 1, 0x1111},
-    {"Premi il tasto nero 2", "e' il rullante", L_KEY, 0, 1},
-    {"Rullante: tasti bianchi", "5 e 13", L_KIT, 2, 0x1010},
-    {"Premi il tasto nero 3", "e' il charleston", L_KEY, 0, 2},
-    {"Charleston: bianchi", "uno si' e uno no", L_KIT, 3, 0x5555},
-    {"Ora premi PLAY", "e ascolta", L_PLAY, 0, 0},
-    FINE("Il tuo primo ritmo!")};
-ST(L2[]) = {
-    {"Premi SEQ e gira", "ALGORITHM fino a T2", L_GO, 1, 0},
-    {"Tieni SEQ e suona", "una nota bassa", L_HOLD, 1, 0x0001},
-    {"Lascia. Tasti bianchi", "1, 4, 7, 11", L_STEPS, 1, 0x0449},
-    {"Ora premi PLAY", "basso e batteria", L_PLAY, 1, 0},
-    FINE("Ecco la linea di basso!")};
-ST(L3[]) = {
-    {"Premi SEQ e gira", "ALGORITHM fino a T2", L_GO, 1, 0},
-    {"Tieni il bianco 7, ARP", "e gira KNOB 1", L_TRICK, 1, 0x0040},
-    {"Lascia il tasto 7", "e premi PLAY", L_PLAY, 1, 0},
-    FINE("Il passo ha un trucco!")};
-ST(L4[]) = {
-    {"Premi SEQ e gira", "ALGORITHM fino a T3", L_GO, 2, 0},
-    {"Tieni SEQ e suona", "bianchi 5, 7, 9 insieme", L_HOLD, 2, 0x0150},
-    {"Lascia. Premi", "il bianco 1", L_CHORD, 2, 0x0001},
-    {"Ora premi PLAY", "e ascolta l'accordo", L_PLAY, 2, 0},
-    FINE("Il tuo primo accordo!")};
-ST(L5[]) = {
-    {"SEQ, poi ALGORITHM", "oltre T8: COND", L_GO, AUX_BRAIN, 0},
-    {"SEQ + bianchi 5,7,9", "lascia, premi il 1", L_STEPS, AUX_BRAIN, 0x0001},
-    {"SEQ + bianchi 3,5,7", "lascia, premi il 5", L_STEPS, AUX_BRAIN, 0x0010},
-    {"SEQ + bianchi 1,3,5", "lascia, premi il 9", L_STEPS, AUX_BRAIN, 0x0100},
-    {"SEQ + bianchi 2,4,6", "lascia, premi il 13", L_STEPS, AUX_BRAIN, 0x1000},
-    {"Ora premi PLAY", "le tracce seguono", L_PLAY, AUX_BRAIN, 0},
-    FINE("Hai un giro di accordi!")};
-ST(L6[]) = {
-    {"Premi PLAY", "serve la musica", L_PLAY, 0, 0},
-    {"Premi FX e gira", "SELECT fino a Throws", L_PAGE, P_THROWS, B_FX},
-    {"Tieni il bianco 2", "stutter sulla batteria", L_THROW, 1, 0},
-    {"Tieni il bianco 5", "build: una rullata", L_THROW, 4, 0},
-    FINE("Effetti al volo!")};
-ST(L7[]) = {
-    {"Premi HOME", "le scene", L_PAGE, P_ARRANGE, B_HOME},
-    {"Premi il bianco 2", "copia in una scena nuova", L_SCENE, 1, 0},
-    {"Premi il nero 1", "togli la batteria", L_MUTE, 1, 0},
-    {"Premi il bianco 1", "torna alla scena 1", L_SCENE, 0, 0},
-    FINE("Hai due scene!")};
-ST(L8[]) = {
-    {"Premi SAVE", "salva il tuo brano", L_SAVE, 0, 0},
-    {"Salvato! Spegni e riaccendi", "OCT- per chiudere", L_END, 0, 0}};
-
-#define LS(n) {n, (uint8_t)(sizeof n / sizeof n[0])}
-static const struct { const lstep_t *s; uint8_t n; } LESSON[] = {LS(L1), LS(L2), LS(L3), LS(L4), LS(L5), LS(L6), LS(L7), LS(L8)};
-#define NLESSON ((int)(sizeof LESSON / sizeof LESSON[0]))
-static const char *const LESSON_NAME[] = {"La batteria", "Il basso", "Il trucco", "L'accordo",
-                                          "Il conductor", "I throw", "Le scene", "Salvare"};
-
-static uint8_t tl_les, tl_step, tl_card;       /* lezione 0.., passo da 1 (0 spenta); scheda: 0 da disegnare, 1, 2 chiusa */
-
-static const lstep_t *tl_cur(void) { return &LESSON[tl_les].s[tl_step - 1]; }
-static int tl_on_trk(int t) { return steps_page(ui.page) && sel_trk() == t; }
-static int tl_needs_trk(int k) { return k <= L_TRICK; }
-
-static uint32_t tl_missing(const lstep_t *s)   /* i passi (bit 0..15) ancora da mettere */
+static void tl_text(uint32_t off)              /* un testo, scompattato in tl_buf */
 {
-    uint32_t m = 0;
+    uint32_t n = 0;
+    for (; C_TXT[off]; off++) {
+        uint8_t st[24];
+        int sp = 0;
+        st[sp++] = C_TXT[off];
+        while (sp) {
+            const uint8_t c = st[--sp];
+            if (c >= 128u && sp < 22) {
+                st[sp++] = C_PAIR[c - 128][1];
+                st[sp++] = C_PAIR[c - 128][0];
+            } else if (n + 1 < sizeof tl_buf)
+                tl_buf[n++] = (char)c;
+        }
+    }
+    tl_buf[n] = 0;
+}
+static const char *tl_line(int k)              /* la riga k di tl_buf (le righe separate da '|', tagliate sul posto) */
+{
+    static char l[32];
+    const char *p = tl_buf;
+    while (k && *p)
+        k -= *p++ == '|';
+    int n = 0;
+    while (*p && *p != '|' && n < 31)
+        l[n++] = *p++;
+    l[n] = 0;
+    return l;
+}
+
+static void tl_step_reset(void)
+{
+    tl_t = plat_ms();
+    tl_keys = tl_btns = 0;
+    tl_ok = tl_nkeys = 0;
+    for (int i = 0; i < NE; i++)
+        tl_turn[i] = 0;
+}
+
+static void tl_modal(int mode)                 /* menu, scheda, pausa: tutto lo schermo, i tasti non suonano */
+{
+    tl_mode = (uint8_t)mode;
+    tl_armed = tl_drawn = 0;
+    for (int k = 0; k < NKEYS; k++)
+        tk_route[k] = 0;
+}
+
+static void tl_leave(int mode)                 /* si torna a LOOM: quello che e' premuto non conta */
+{
+    ui.btn = plat_buttons();
+    ui.btn_used |= ui.btn;
+    ui.keys = tk_keys;
+    for (int i = 0; i < NE; i++)
+        (void)plat_enc(i);
+    tl_mode = (uint8_t)mode;
+    lcd_fill(0, 0, 240, 240, K_BG);
+    ui_redraw();
+}
+
+static void tl_enter(uint16_t i)               /* il passo i: scheda o azione */
+{
+    tl_i = i;
+    tl_step_reset();
+#ifdef PLAT_HOST
+    printf("CORSO cap %d passo %d\n", tl_les + 1, i);
+#endif
+    if (C_STEP[i].k <= K_SUM)
+        tl_modal(T_CARD);
+    else if (tl_mode != T_DO)
+        tl_leave(T_DO);
+    ui.sig[4] = 0;
+}
+
+static void tl_next(void)
+{
+    if (tl_i + 1u < C_FIRST[tl_les + 1]) {
+        tl_enter((uint16_t)(tl_i + 1u));
+    } else if (tl_les + 1 < NLESSON) {
+        tl_les++;
+        tl_enter(C_FIRST[tl_les]);
+    } else
+        tl_modal(T_MENU);
+}
+
+static int tl_trk_ok(int on)                   /* sul Steps della traccia on, e non a suonare libero */
+{
+    return !on || (steps_page(ui.page) && sel_trk() == (on == 9 ? AUX_BRAIN : on - 1) && !ui.freeplay);
+}
+
+static int tl_home_no(int k)                   /* scene e canzone: serve la pagina giusta (HOME) */
+{
+    return ((k == K_SCENE || k == K_MUTED || k == K_UNMUTED) && ui.page != P_ARRANGE) || (k == K_SONG && ui.page != P_SONG);
+}
+
+static int tl_filled(int t, uint32_t m)        /* quanti dei passi m (0..15) della traccia t hanno note */
+{
+    int n = 0;
     for (int i = 0; i < 16; i++)
-        if ((s->m >> i & 1u) && (s->k == L_KIT ? !kit_has(pst(tpat(0), i), s->t) : step_empty(pst(tpat(s->t), i))))
-            m |= 1u << i;
-    return m;
+        n += (m >> i & 1u) && !step_empty(pst(tpat(t), i));
+    return n;
 }
 
 static int tl_done(const lstep_t *s)
 {
-    const uint32_t btn = plat_buttons(), keys = plat_keys();
-    if (tl_needs_trk(s->k) && !tl_on_trk(s->k == L_KIT ? 0 : s->t))
+    const uint32_t keys = plat_keys(), btn = plat_buttons(), m = s->m;
+    const int t = s->on == 9 ? AUX_BRAIN : s->on ? s->on - 1 : 0;
+    if ((s->k != K_TRK && !tl_trk_ok(s->on)) || tl_home_no(s->k))
         return 0;
     switch (s->k) {
-    case L_GO:    return 1;
-    case L_KEY:   return keys >> BLACK_K[s->m] & 1u;
-    case L_KIT:
-    case L_STEPS: return !tl_missing(s);
-    case L_HOLD:  return (btn >> B_SEQ & 1u) && __builtin_popcount(keys) >= __builtin_popcount(s->m);
-    case L_CHORD: {
-        const step_t *st = pst(tpat(s->t), 0);
+    case K_TRK:     return tl_trk_ok(s->on);
+    case K_PLAY:    return playing() && plat_ms() - tl_t >= 4000u;   /* (gia' accesa: il tempo di ascoltare) */
+    case K_STOP:    return !playing();
+    case K_ENC:     return tl_turn[m] >= (m == EN_ALGO || m == EN_PRESET ? 1 : 3);
+    case K_PAGE:    return ui.page == (int)m;
+    case K_GROUP:   return PAGE_BTN[page_group(ui.page)].btn == m && (tl_btns >> m & 1u);
+    case K_BTN:     return tl_btns >> m & 1u;
+    case K_TEMPO:   return proj.tempo_x10 >= (m & 255u) * 10u && proj.tempo_x10 <= (m >> 8) * 10u;
+    case K_KIT: {
+        const uint32_t want = KIT_M[m & 0x7FFu];
+        for (int i = 0; i < 16; i++)
+            if ((want >> i & 1u) && !kit_has(pst(tpat(0), i), (int)(m >> 11)))
+                return 0;
+        return 1;
+    }
+    case K_BLACK:   return tl_keys >> BLACK_K[m - 1] & 1u;
+    case K_SCENE:   return cur_scene() == (int)m - 1;
+    case K_MUTED:   return pats.scene[cur_scene()].mute >> (m - 1) & 1u;
+    case K_UNMUTED: return !(pats.scene[cur_scene()].mute >> (m - 1) & 1u);
+    case K_CHORD: {
+        const step_t *st = pst(tpat(t), (int)m - 1);
         int n = 0;
         for (int i = 0; i < SN; i++)
             n += st->note[i] != 0;
         return n >= 3;
     }
-    case L_TRICK: return pst(tpat(s->t), 6)->comp != SC_NONE;
-    case L_PLAY:  return playing();
-    case L_PAGE:  return ui.page == s->t;
-    case L_THROW: return ui.page == P_THROWS && (keys >> WHITE_K[s->t] & 1u);
-    case L_SCENE: return cur_scene() == s->t;
-    case L_MUTE:  return pats.scene[cur_scene()].mute & 1u;
-    case L_SAVE:  return btn >> B_SAVE & 1u;
-    default:      return 0;
+    case K_TRICK:   return pst(tpat(t), (int)m - 1)->comp != SC_NONE;
+    case K_THROW:   return ui.page == P_THROWS && (keys >> WHITE_K[m - 1] & 1u);
+    case K_TRACK:   return sel_trk() == (int)m - 1;
+    case K_KEYS:    return tl_nkeys >= m;
+    case K_NEWPAT:  return pats.scene[cur_scene()].pat[m - 1] != 0;
+    case K_SONG:    return pats.song.len >= m;
+    case K_STEPS: {
+        int voglio = 0;
+        for (uint32_t x = m; x; x &= x - 1u)
+            voglio++;
+        return tl_filled(t, m) == voglio;
+    }
+    case K_NOSTEPS: return !tl_filled(t, m);
+    case K_HOLD: {
+        if (!(btn >> B_SEQ & 1u))
+            return 0;
+        for (int i = 0; i < 16; i++)
+            if ((m >> i & 1u) && !(keys >> WHITE_K[i] & 1u))
+                return 0;
+        return 1;
+    }
+    case K_STEPKNOB: return (keys >> WHITE_K[(m & 255u) - 1] & 1u) && tl_turn[EN_K1 + (m >> 8) - 1];
+    case K_BOTH:    return (keys >> WHITE_K[(m & 255u) - 1] & 1u) && (keys >> WHITE_K[(m >> 8) - 1] & 1u);
+    default:        return 0;
     }
 }
 
-static int tl_footer(void)                     /* 1: le due righe della lezione al posto dei suggerimenti */
+static void tl_encoder(int e, int32_t v)       /* (input(): le manopole girate, per i passi) */
 {
-    static const char *const TRK[] = {"ALGORITHM fino a T1", "ALGORITHM fino a T2", "ALGORITHM fino a T3"};
-    if (!tl_step)
+    if (tl_mode == T_DO && v && tl_turn[e] < 200)
+        tl_turn[e] = (uint8_t)(tl_turn[e] + (v > 0 ? v : -v));
+}
+
+#ifdef PLAT_HOST
+static void tl_fit(const char *s, const felucca_font_t *f)   /* (simulatore: le righe piu' larghe dello schermo) */
+{
+    if (text_w(f, s) > 238)
+        printf("CORSO LARGO %d: %s\n", (int)text_w(f, s), s);
+}
+#else
+#define tl_fit(s, f) ((void)0)
+#endif
+static void tl_row(int y, const char *s, const felucca_font_t *f, uint16_t c)
+{
+    tl_fit(s, f);
+    cv_begin(240, 24, 0x0000);
+    text_c(120, 0, f, s, c);
+    cv_blit(0, y);
+}
+
+static void tl_draw(void)
+{
+    char t[40] = "Capitolo ";
+    const int n = tl_les + 1;
+    char *p = t + 9;
+    if (n >= 10)
+        *p++ = (char)('0' + n / 10);
+    *p++ = (char)('0' + n % 10);
+    *p = 0;
+    lcd_fill(0, 0, 240, 240, 0x0000);
+    if (tl_mode == T_MENU) {
+        const int top = tl_les / 6 * 6;
+        tl_row(4, "Corso: scegli", &FONT_M, 0xFFE0);
+        for (int i = 0; i < 6 && top + i < NLESSON; i++) {
+            char r[32];
+            int v = top + i + 1, j = 0;
+            if (v >= 10)
+                r[j++] = (char)('0' + v / 10);
+            r[j++] = (char)('0' + v % 10);
+            r[j++] = ' ';
+            tl_text(C_NAME[top + i]);
+            for (const char *q = tl_buf; *q && j < 31; q++)
+                r[j++] = *q;
+            r[j] = 0;
+            tl_row(34 + i * 26, r, &FONT_M, top + i == tl_les ? 0x07E0 : 0x8410);
+        }
+        tl_row(194, "SELECT o bianchi 1-6", &FONT_S, 0xFFFF);
+        tl_row(216, "OCT+ inizia  OCT- esci", &FONT_S, 0xFFFF);
+    } else if (tl_mode == T_PAUSE) {
+        tl_row(40, "Pausa", &FONT_L, 0xFFE0);
+        tl_row(90, "OCT+ salta il passo", &FONT_M, 0xFFFF);
+        tl_row(118, "OCT- menu capitoli", &FONT_M, 0xFFFF);
+        tl_row(146, "Bianco 1: riprendi", &FONT_M, 0xFFFF);
+    } else {
+        const int sum = C_STEP[tl_i].k == K_SUM;
+        tl_row(4, t, &FONT_S, 0x8410);
+        tl_text(C_STEP[tl_i].txt);
+        tl_row(22, tl_line(0), &FONT_M, sum ? 0x07E0 : 0xFFE0);
+        for (int i = 1; i <= 6; i++)
+            tl_row(24 + i * 24, tl_line(i), &FONT_M, 0xFFFF);
+        tl_row(196, sum ? tl_les + 1 < NLESSON ? "OCT+ capitolo dopo" : "OCT+ fine" : "OCT+ avanti", &FONT_S, 0x07E0);
+        tl_row(216, sum ? "OCT- menu capitoli" : "OCT- indietro", &FONT_S, 0x8410);
+    }
+}
+
+static int tl_card_frame(void)                 /* menu, scheda, pausa: 1 finche' occupa lo schermo */
+{
+    const uint32_t up = 1u << B_OCTUP, dn = 1u << B_OCTDN, btn = plat_buttons(), keys = plat_keys();
+    static uint32_t wb, wk;
+    if (tl_mode != T_MENU && tl_mode != T_CARD && tl_mode != T_PAUSE)
         return 0;
-    const lstep_t *s = tl_cur();
-    const int t = s->k == L_KIT ? 0 : s->t;
-    const int away = tl_needs_trk(s->k) && s->k != L_GO && !tl_on_trk(t);
-    const uint32_t h = 0x7A7E0000u + (uint32_t)(tl_les << 8 | tl_step << 1 | away);
+    const uint32_t pb = btn & ~wb, pk = keys & ~wk;
+    wb = btn;
+    wk = keys;
+    if (!tl_drawn) {
+        tl_draw();
+        tl_drawn = 1;
+    }
+    loom_lights(tl_armed && (plat_ms() / 400u & 1u) ? up : 0, 0, 0, 0, 0);
+    if (!tl_armed) {                           /* prima si lascia tutto */
+        tl_armed = !btn && !keys;
+        for (int i = 0; i < NE; i++)
+            (void)plat_enc(i);
+        return 1;
+    }
+    if (tl_mode == T_MENU) {
+        int sel = tl_les + plat_enc(EN_SELECT);
+        for (int i = 0; i < 6; i++)
+            if (pk >> WHITE_K[i] & 1u)
+                sel = tl_les / 6 * 6 + i;
+        sel = sel < 0 ? 0 : sel >= NLESSON ? NLESSON - 1 : sel;
+        if (sel != tl_les) {
+            tl_les = (uint8_t)sel;
+            tl_drawn = 0;
+        }
+        if (pb & up)
+            tl_enter(C_FIRST[tl_les]);
+        else if (pb & dn)
+            tl_leave(T_OFF);
+    } else if (tl_mode == T_CARD) {
+        if (pb & up) {
+            tl_next();
+        } else if (pb & dn) {
+            if (C_STEP[tl_i].k == K_SUM || tl_i == C_FIRST[tl_les])
+                tl_modal(T_MENU);
+            else {                             /* la scheda precedente del capitolo, se c'e' */
+                uint16_t i = (uint16_t)(tl_i - 1u);
+                while (i > C_FIRST[tl_les] && C_STEP[i].k != K_CARD)
+                    i--;
+                tl_enter(i);
+            }
+        }
+    } else {                                   /* pausa */
+        if (pb & up)
+            tl_next();
+        else if (pb & dn)
+            tl_modal(T_MENU);
+        else if (pk >> WHITE_K[0] & 1u)
+            tl_enter(tl_i);
+    }
+    if (tl_mode == T_DO)                       /* (appena usciti: il passo aspetta che OCT sia lasciato) */
+        ui.sig[4] = 0;
+    return 1;
+}
+
+static void tl_tick(void)                      /* un passo da fare */
+{
+    static uint32_t wb, wk;
+    const uint32_t btn = plat_buttons(), keys = plat_keys(), pk = keys & ~wk;
+    const uint32_t both = 1u << B_OCTUP | 1u << B_OCTDN, pb = btn & ~wb;
+    wb = btn;
+    wk = keys;
+    if (tl_mode != T_DO)
+        return;
+    tl_btns |= pb;
+    tl_keys |= pk;
+    for (uint32_t x = pk; x; x &= x - 1u)
+        tl_nkeys = (uint8_t)(tl_nkeys < 200 ? tl_nkeys + 1 : 200);
+    if ((btn & both) == both) {
+        tl_modal(T_PAUSE);
+    } else if (tl_ok) {
+        if (plat_ms() - tl_t >= 900u && !keys && !btn)
+            tl_next();
+    } else if (plat_ms() - tl_t >= 1200u && tl_done(&C_STEP[tl_i])) {
+        tl_ok = 1;
+        tl_t = plat_ms();
+    }
+}
+
+static int tl_footer(void)                     /* 1: le due righe del corso al posto dei suggerimenti */
+{
+    if (tl_mode != T_DO)
+        return 0;
+    const lstep_t *s = &C_STEP[tl_i];
+    const int away = ((s->k != K_TRK && !tl_trk_ok(s->on)) || tl_home_no(s->k)) && !tl_ok;
+    const int here = steps_page(ui.page), libero = here && ui.freeplay;
+    const uint32_t h = 0x7A000000u | (uint32_t)tl_i << 5 | (uint32_t)((ui.page == P_ARRANGE) << 4 | libero << 3 | here << 2 | tl_ok << 1 | away);
     if (h == ui.sig[4])
         return 1;
     ui.sig[4] = h;
     cv_begin(240, 240 - ENC_Y, K_BG);
-    text_c(120, 0, &FONT_S, away ? "Premi SEQ e gira" : s->a, 0xFFFF);
-    text_c(120, 16, &FONT_S, !away ? s->b : t < 3 ? TRK[t] : "ALGORITHM fino a COND", 0xFFFF);
+    if (away && tl_home_no(s->k)) {
+        text_c(120, 0, &FONT_S, "Premi HOME", 0xFFFF);
+        text_c(120, 16, &FONT_S, s->k != K_SONG ? "torna alle scene" : ui.page == P_ARRANGE ? "ancora: pagina Song" : "due volte: Song", 0xFFFF);
+    } else if (away) {
+        char t[] = "ALGORITHM fino a T1";
+        t[18] = (char)('0' + s->on);
+        const char *trk = s->on == 9 ? "ALGORITHM fino a COND" : t;
+        text_c(120, 0, &FONT_S, libero ? "Premi SEQ: ora i tasti" : here ? "Gira" : "Premi SEQ e gira", 0xFFFF);
+        text_c(120, 16, &FONT_S, libero ? "scrivono i passi" : trk, 0xFFFF);
+    } else {
+        tl_text(s->txt);
+        tl_fit(tl_line(0), &FONT_S);
+        tl_fit(tl_line(1), &FONT_S);
+        text_c(120, 0, &FONT_S, tl_ok ? "Bene!" : tl_line(0), tl_ok ? 0x07E0 : 0xFFFF);
+        text_c(120, 16, &FONT_S, tl_ok ? "lascia tutto" : tl_line(1), 0xFFFF);
+    }
     cv_blit(0, ENC_Y);
     return 1;
-}
-
-static void tl_draw_card(void)
-{
-    char n[12] = "Lezione 1";
-    n[8] = (char)('1' + tl_les);
-    const struct { const char *t; uint8_t y, big; } R[] = {
-        {n, 30, 1}, {LESSON_NAME[tl_les], 75, 0}, {"OCT+ inizia", 135, 0}, {"OCT- salta", 165, 0},
-        {"Bianchi 1-8: scegli", 200, 0}};
-    lcd_fill(0, 0, 240, 240, 0x0000);
-    for (uint32_t i = 0; i < sizeof R / sizeof R[0]; i++) {
-        cv_begin(240, 30, 0x0000);
-        text_c(120, 2, R[i].big ? &FONT_L : &FONT_M, R[i].t, 0xFFFF);
-        cv_blit(0, R[i].y);
-    }
-}
-
-static int tl_card_frame(void)                 /* la scheda d'inizio: 1 finche' e' sullo schermo */
-{
-    const uint32_t up = 1u << B_OCTUP, dn = 1u << B_OCTDN, btn = plat_buttons(), keys = plat_keys();
-    if (tl_card == 2)
-        return 0;
-    if (tl_card && (btn & (up | dn))) {
-        tl_card = 2;
-        tl_step = btn & up ? 1 : 0;            /* OCT+ inizia, OCT- salta */
-        ui.btn = btn;                          /* (la pressione non arriva a LOOM) */
-        ui.btn_used |= btn & (up | dn);
-        lcd_fill(0, 0, 240, 240, K_BG);
-        ui_redraw();
-        return 0;
-    }
-    for (int i = 0; i < NLESSON; i++)
-        if ((keys >> WHITE_K[i] & 1u) && tl_les != i) {
-            tl_les = (uint8_t)i;
-            tl_card = 0;
-        }
-    if (!tl_card) {
-        tl_draw_card();
-        tl_card = 1;
-    }
-    return 1;
-}
-
-static void tl_tick(void)
-{
-    static uint32_t was;
-    const uint32_t btn = plat_buttons(), pressed = btn & ~was;
-    const uint32_t up = 1u << B_OCTUP, dn = 1u << B_OCTDN;
-    was = btn;
-    if (!tl_step)
-        return;
-    const lstep_t *s = tl_cur();
-    if ((btn & (up | dn)) == (up | dn) || (s->k == L_END && (pressed & dn))) {   /* i due OCT insieme: esci */
-        ui.btn |= pressed & (up | dn);
-        ui.btn_used |= btn & (up | dn);
-        tl_step = 0;
-        ui.sig[4] = 0;
-    } else if (s->k == L_END) {
-        if (pressed & (up | dn)) {             /* (la pressione non arriva a LOOM: niente battuta o ottava) */
-            ui.btn |= pressed & (up | dn);
-            ui.btn_used |= pressed & (up | dn);
-        }
-        if ((pressed & up) && tl_les + 1 < NLESSON) {
-            tl_les++;
-            tl_step = 1;
-        }
-    } else if (tl_done(s)) {
-        tl_step++;
-    }
 }
 
 static void tl_lights(uint32_t *b, uint32_t *k)  /* il tasto da premere lampeggia */
 {
     const int on = plat_ms() / 250u & 1u;
     uint32_t mb = 0, mk = 0, w = 0;
-    if (!tl_step)
+    if (tl_mode != T_DO || tl_ok)
         return;
-    const lstep_t *s = tl_cur();
-    if (tl_needs_trk(s->k) && !tl_on_trk(s->k == L_KIT ? 0 : s->t)) {
-        mb = 1u << B_SEQ;
+    const lstep_t *s = &C_STEP[tl_i];
+    const uint32_t m = s->m;
+    if (tl_home_no(s->k)) {
+        mb = 1u << B_HOME;
+    } else if (!tl_trk_ok(s->on)) {
+        mb = steps_page(ui.page) && !ui.freeplay ? 0 : 1u << B_SEQ;   /* (gia' sul Steps: basta ALGORITHM) */
     } else {
         switch (s->k) {
-        case L_KEY:   mk = 1u << BLACK_K[s->m]; break;
-        case L_KIT:
-        case L_STEPS: w = tl_missing(s); break;
-        case L_HOLD:  mb = 1u << B_SEQ; w = s->m; break;
-        case L_CHORD:
-        case L_TRICK: w = s->m; mb = s->k == L_TRICK ? 1u << B_ARP : 0; break;
-        case L_PLAY:  mb = 1u << B_PLAY; break;
-        case L_PAGE:  mb = 1u << s->m; break;
-        case L_THROW:
-        case L_SCENE: w = 1u << s->t; break;
-        case L_MUTE:  mk = 1u << BLACK_K[0]; break;
-        case L_SAVE:  mb = 1u << B_SAVE; break;
-        default:      break;
+        case K_PLAY:
+        case K_STOP:    mb = 1u << B_PLAY; break;
+        case K_GROUP:
+        case K_BTN:     mb = 1u << m; break;
+        case K_BLACK:   mk = 1u << BLACK_K[m - 1]; break;
+        case K_MUTED:
+        case K_UNMUTED: mk = 1u << BLACK_K[m - 1]; break;
+        case K_SCENE:
+        case K_THROW:   w = 1u << (m - 1); break;
+        case K_CHORD:
+        case K_TRICK:   w = 1u << (m - 1); break;
+        case K_STEPS:
+        case K_NOSTEPS:
+            for (int i = 0; i < 16; i++)
+                if ((m >> i & 1u) && step_empty(pst(tpat(s->on == 9 ? AUX_BRAIN : s->on - 1), i)) == (s->k == K_STEPS))
+                    w |= 1u << i;
+            break;
+        case K_KIT:
+            for (int i = 0; i < 16; i++)
+                if ((KIT_M[m & 0x7FFu] >> i & 1u) && !kit_has(pst(tpat(0), i), (int)(m >> 11)))
+                    w |= 1u << i;
+            break;
+        case K_HOLD:    mb = 1u << B_SEQ; w = m; break;
+        case K_STEPKNOB: w = 1u << ((m & 255u) - 1); break;
+        case K_BOTH:    w = 1u << ((m & 255u) - 1) | 1u << ((m >> 8) - 1); break;
+        default:        break;
         }
     }
     for (int i = 0; i < 16; i++)
