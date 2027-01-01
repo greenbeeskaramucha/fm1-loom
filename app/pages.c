@@ -3988,11 +3988,6 @@ static void bot_line(const bot_t *p, int a, int b, int32_t y, const felucca_font
     for (int i = a; i < b; i++)
         x += bot_part(x, y, p->s[i], p->n[i], job, 1) + gap;
 }
-/* TATER: le lezioni (lezioni.c, incluso da ui.c) */
-#if !defined(PLAT_HOST) || defined(TATER_SIM)
-#define TATER 1
-static int tl_footer(void);
-#endif
 static __attribute__((noinline)) void draw_footer_as(void);
 static void draw_footer(void)                        /* the hints keep today's faces in large type: they are hints */
 {
@@ -4007,10 +4002,6 @@ static __attribute__((noinline)) void draw_footer_as(void)
     int list = lst.open && !ui.card, ne = 0, split = -1, k;
     const felucca_font_t *job = &FONT_S;
     bot_t p;
-#ifdef TATER
-    if (!list && tl_footer())
-        return;
-#endif
     uint32_t h = hash_tag((uint32_t)list);
     page_footer(t);
     enc_line(e);

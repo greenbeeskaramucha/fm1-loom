@@ -6974,12 +6974,6 @@ static void save_key(int k)
     }
     act_save_slot(w);
 }
-#if !defined(PLAT_HOST) || defined(TATER_SIM)
-static void tl_encoder(int e, int32_t v);
-static void tl_modal(int mode);
-static int tl_blocked(void);
-static void tl_open(void);
-#endif
 static void input(void)
 {
     uint32_t btn = plat_buttons(), keys = tk_keys, ch, i;   /* (the keys as the tick saw them: app_tick) */
@@ -7015,13 +7009,6 @@ static void input(void)
                 ui.btn_used |= m;
                 continue;
             }
-#ifdef TATER
-            if (i == B_SEL && home_held() && !ui.ask) {   /* HOME tenuto + SEL: il menu del corso */
-                tl_open();
-                ui.btn_used |= m | 1u << B_HOME;
-                return;
-            }
-#endif
             if (i == B_PLAY && (ui.btn >> B_SEL & 1u) && !ui.ask) {   /* SEL held + PLAY: every sound stops at once
                                                   * (the song plays on) */
                 engine_panic();
@@ -7123,9 +7110,6 @@ static void input(void)
             sp_in_t = plat_ms();
             ui.card = 0;
             ui.btn_used |= btn;
-#ifdef TATER
-            tl_encoder((int)i, ev[i]);
-#endif
         }
     if (btn || keys || ch)
         ui.act_t = plat_ms();
@@ -7228,9 +7212,6 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
-#ifdef TATER
-static void tl_lights(uint32_t *b, uint32_t *k);
-#endif
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -7418,9 +7399,6 @@ static void leds(void)
             }
         }
     }
-#ifdef TATER
-    tl_lights(&b, &k);
-#endif
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
     plat_lights_mid(0, mid & ~k);
 }
@@ -8292,20 +8270,8 @@ static void autosave(void)
     else
         ui.act_t = plat_ms();                    /* (a failed or held write: try again later) */
 }
-/* TATER: la scheda d'inizio e le lezioni */
-#ifdef TATER
-void ui_redraw(void);
-#include "lezioni.c"
-static int tl_blocked(void) { return tl_mode == T_MENU || tl_mode == T_CARD || tl_mode == T_PAUSE; }
-static void tl_open(void) { tl_modal(T_MENU); }
-#endif
-
 void ui_frame(void)
 {
-#ifdef TATER
-    if (tl_card_frame())
-        return;
-#endif
 #if LOOM_CARD
     card_pick_tick();
 #if LOOM_CARD
@@ -8313,14 +8279,7 @@ void ui_frame(void)
         fb_done();                                 /* (another page, the list closed, the card out) */
 #endif
 #endif
-#ifdef TATER
-    tl_tick();                                   /* (prima di input: in fondo a una lezione OCT e' suo) */
-#endif
     input();
-#ifdef TATER
-    if (tl_blocked())                            /* (il menu appena aperto) */
-        return;
-#endif
 #if FM1B_MAPPS
     sampler_take();
 #endif
@@ -8412,10 +8371,6 @@ void ui_frame(void)
 uint32_t ui_input_ms(void) { return sp_in_t; }
 void ui_input_only(void)
 {
-#ifdef TATER
-    if (tl_blocked())
-        return;
-#endif
     input();
     sl_tick();
     tk_predict();                                /* (what each key plays next: the tick's) */
