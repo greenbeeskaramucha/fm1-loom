@@ -1,0 +1,153 @@
+# IL CORSO DI LOOM-8 (stile TATER): 10 lezioni brevi, ognuna carica da sola la sua base.
+#   = titolo ^basi      basi caricate all'inizio: d batteria, b basso, B basso 2a battuta, s skank,
+#                       S skank 2a, m melodia, M melodia 2a, e eco, c scene e canzone
+#   C scheda (musica ferma): titolo|riga...      (6 righe di 23)
+#   H ascolta (carica le basi e suona): ^basi titolo|riga...
+#   A azione: riga|riga > controllo   @n = sul Steps della traccia n   (28 lettere)
+#   V spiegazione con la musica, OCT+ avanti: riga|riga [+basi: LOOM le aggiunge]
+#   Q domanda: titolo|riga|riga|1 ...|2 ...|3 ... > giusta
+#   R riassunto (musica ferma): riga...          (5 righe)
+# Solo ASCII (niente accenti).
+
+= Il traguardo ^dbBsSe
+C Dove arriviamo|Un dub in LA minore,|con 4 parti. Prima|ascolti, poi le togli|e capisci cosa fa|ognuna.
+H ^dbBsSe Ascolta|Batteria: lenta|Basso: caldo, sotto|Skank: il colpo secco|in levare, con l'eco
+A Premi PLAY|parte la musica > play
+A Premi GLO|si apre il mixer > page MIX
+A Premi il tasto nero 3|togli lo skank > black 3
+V Senti che manca la spinta?|Restano batteria e basso
+A Premi ancora il nero 3|lo skank torna > black 3
+A Premi il tasto nero 2|togli il basso > black 2
+V Senza basso tutto galleggia.|Il basso e' il centro del dub
+A Premi ancora il nero 2|il basso torna > black 2
+Q Domanda|Chi suona il colpo|secco in levare?|1 il basso|2 lo skank|3 la cassa > 2
+R Nel Mix un tasto nero|toglie o rimette una|traccia. T1 batteria,|T2 basso, T3 skank.|Questo e' il dub!
+
+= One drop ^
+C La battuta|16 passi = 1 battuta.|I tempi sono ai passi|1, 5, 9 e 13. Nel|one drop la cassa|cade sul 9.
+H ^d Ascolta|Conta: 1 2 3 4.|Il colpo forte e' sul|3. L'1 resta vuoto:|e' il respiro.
+C Ora tu|Parti da zero e|costruisci lo stesso|ritmo, un suono|alla volta.
+A Premi SEQ|i passi della batteria > trk 1
+A Premi il tasto nero 1|scegli la cassa > black 1 @1
+A Premi il tasto bianco 9|cassa sul terzo tempo > kit 1 9 @1
+A Premi PLAY|ascolta il vuoto > play
+V Una cassa ogni 4 tempi.|Tanto spazio: e' il dub
+A Premi il tasto nero 2|scegli il rullante > black 2 @1
+A Premi il tasto bianco 9|insieme alla cassa > kit 2 9 @1
+V Cassa + rullante insieme:|il colpo diventa secco e pieno
+A Premi il tasto nero 3|scegli il charleston > black 3 @1
+A Bianchi 3, 7, 11 e 15|tra un tempo e l'altro > kit 3 3,7,11,15 @1
+V Ora cammina: il charleston|suona in levare
+Q Domanda|Su che passo cade|la cassa one drop?|1 sul passo 1|2 sul passo 5|3 sul passo 9 > 3
+R SEQ = i passi|Nero = scegli il suono|Bianco = metti/togli|Cassa+rullante sul 9|Charleston in levare
+
+= Il basso ^d
+C Poche note lunghe|Il basso dub suona|note dell'accordo:|LA, DO, MI. Lascia|pause: si canta nella|testa.
+H ^dbB Ascolta|2 battute: prima in LA|minore, poi scende in|SOL. E' il giro di|tutto il brano.
+A Premi SEQ e gira|ALGORITHM fino a T2 > trk 2
+A Tieni SEQ e premi il bianco|3: e' un LA, la base > hold 3 @2
+A Lascia. Premi i bianchi|1, 4 e 7 > steps 1,4,7 57 @2
+A Premi PLAY|basso e batteria > play
+V Il LA si ripete: e' casa.|Ora aggiungiamo due note
+A Tieni SEQ e premi il bianco|5: e' un DO > hold 5 @2
+A Lascia. Premi il bianco 11|la frase sale > steps 11 60 @2
+A Tieni SEQ e premi il bianco|7: e' un MI > hold 7 @2
+A Lascia. Premi il bianco 15|sale ancora > steps 15 64 @2
+V LA, DO, MI: sale e poi torna.|Senti la domanda? OCT+
+V +B La 2a battuta risponde in SOL|scende: il giro ora respira
+Q Domanda|Quali sono le note|di LA minore?|1 LA DO MI|2 LA SI DO|3 SOL SI RE > 1
+R Tieni SEQ + tasto =|scegli la nota|Bianco = il passo|LA DO MI = LA minore|Pause = groove
+
+= Lo skank ^dbB
+C La chitarra|Lo skank: accordo|corto sul 2 e sul 4:|passi 5 e 13. Fa il|dondolio del reggae.
+H ^dbBsS Ascolta|L'accordo cambia con|il basso: LA minore,|poi SOL. Conta e|batti le mani sul 2|e sul 4.
+A Premi SEQ e gira|ALGORITHM fino a T3 > trk 3
+A Tieni SEQ e premi insieme|i bianchi 3, 5 e 7 > hold 3,5,7 @3
+A Lascia. Premi il bianco 5|l'accordo sul 2 > steps 5 am @3
+A Premi PLAY|ascolta il 2 > play
+V Un colpo solo: e' zoppo.|Aggiungi il 4
+A Premi il bianco 13|l'accordo sul 4 > steps 5,13 am @3
+V Ecco il dondolio: 2 e 4,|sopra basso e cassa
+V +S Nella 2a battuta diventa SOL|segue il basso: suona giusto
+Q Domanda|Su quali passi va lo|skank?|1 su 1 e 9|2 su 5 e 13|3 su tutti > 2
+R Accordo = 3 note|tenute con SEQ|LA minore: 3, 5, 7|Skank sul 2 e sul 4|Segue il basso
+
+= L'eco ^dbBsS
+C Il cuore del dub|FX I e' un delay:|ripete il suono a|tempo. Ogni traccia|decide quanto|mandarne.
+A Premi PLAY|prima senti a secco > play
+A Premi GLO|il mixer > page MIX
+A Gira ALGORITHM fino a T3|lo skank > track 3
+A Gira KNOB 1 a destra|piano, fino a meta' > knob 1
+V Lo skank ora rimbalza: l'eco|riempie le pause
+A Gira ALGORITHM fino a T1|la batteria > track 1
+Q Domanda|Perche' lo skank|corto sta bene con|l'eco?|1 lascia spazio|2 e' piu' forte|3 e' piu' grave > 1
+C I throw|Nella pagina Throws|tieni un tasto bianco:|parte un effetto.|Lascialo e il ritmo|torna.
+A Premi FX e gira SELECT|fino a Throws > page THROWS
+A Tieni il bianco 11|eco al volo > throw 11
+V Hai sentito la coda?|Usalo a fine frase, non sempre
+A Tieni il bianco 2|stutter sulla batteria > throw 2
+R KNOB 1 in Mix = eco|Suoni corti + eco|= spazio dub|FX, poi Throws:|effetti a mano
+
+= Il filtro ^dbBsSe
+C Aprire e chiudere|Il filtro toglie gli|acuti. Chiuso: suono|scuro e lontano.|Aperto: chiaro e|vicino.
+A Premi PLAY|parte la musica > play
+A Premi SEQ e gira|ALGORITHM fino a T3 > trk 3
+A Premi ENV|inviluppi e filtro > group ENV
+A Gira SELECT fino a|Filter > page FILTER
+A Gira KNOB 1 a sinistra|chiudi lo skank > knob 1
+V Scuro: lo skank va dietro.|E' il trucco dei tecnici dub
+A Gira KNOB 1 a destra|riaprilo > knob 1
+V Torna davanti. Chiudi e apri|piano: il brano si muove
+Q Domanda|Chiudendo il filtro|il suono diventa?|1 piu' acuto|2 piu' scuro|3 piu' veloce > 2
+R ENV + SELECT = Filter|KNOB 1 = cutoff|Sinistra = scuro|Destra = chiaro|Muovilo a tempo
+
+= La melodia ^dbBsSe
+C Il tema|Una melodia dub e'|fatta di poche note e|tanto silenzio. Sara'|il ritornello.
+H ^dbBsSemM Ascolta|Poche note alte, con|l'eco. Arrivano e|se ne vanno.
+A Premi SEQ e gira|ALGORITHM fino a T4 > trk 4
+A Tieni SEQ e premi il bianco|10: un LA alto > hold 10 @4
+A Lascia. Premi il bianco 1|la prima nota > steps 1 69 @4
+A Tieni SEQ e premi il bianco|9: un SOL > hold 9 @4
+A Lascia. Premi il bianco 11|la seconda nota > steps 11 67 @4
+A Premi PLAY|ascolta la frase > play
+V LA poi SOL: scende piano.|Due note bastano
+V +M LOOM aggiunge la risposta:|MI e RE. Domanda e risposta
+Q Domanda|Cosa rende dub una|melodia?|1 tante note|2 molto volume|3 poche note e spazio > 3
+R Note alte = tema|Poche note, tanto|silenzio|Domanda, poi risposta|L'eco fa il resto
+
+= Strofa e ritornello ^dbBsSmMe
+C Le scene|Una scena e' un pezzo|del brano: ricorda|quali tracce suonano.|Bianco 1 = strofa,|bianco 2 = ritornello.
+A Premi HOME|apre le scene > page ARRANGE
+A Premi il tasto nero 4|togli la melodia > muted 4
+A Premi PLAY|questa e' la strofa > play
+V Strofa: solo ritmo, basso e|skank. Lascia aspettare
+A Premi il bianco 2|copia in una scena nuova > scene 2
+A Premi il nero 4|qui la melodia torna > unmuted 4
+V Ritornello: entra il tema.|Senti che si apre? OCT+
+A Premi il bianco 1|torna alla strofa > scene 1
+A Premi il bianco 2|di nuovo ritornello > scene 2
+R Bianco vuoto = copia|Bianco pieno = suona|al giro dopo|Nero = muto, solo|in quella scena
+
+= Il bridge ^dbBsSmMe
+C Togliere per dare|Il bridge stacca: via|batteria e melodia.|Restano basso, skank|ed eco. Poi il ritorno|sembra piu' forte.
+A Premi HOME|le scene > page ARRANGE
+A Premi PLAY|parte il brano > play
+A Premi il bianco 2|una copia nuova > scene 2
+A Premi il tasto nero 1|via la batteria > muted 1
+A Premi il tasto nero 4|via la melodia > muted 4
+V Il vuoto! Basso ed eco da|soli. Aspetta 2 giri, poi OCT+
+A Premi il bianco 1|torna tutto > scene 1
+V Senti il ritorno? E' il bello|del dub: togli e rimetti
+Q Domanda|A cosa serve il|bridge?|1 a suonare forte|2 a salvare|3 a far aspettare > 3
+R Bridge = togliere|Poi rimetti tutto|Nero = muto|Bianco = scena|Meno e' di piu'
+
+= La canzone ^dbBsSmMec
+C Tutto in fila|Hai 3 scene pronte:|1 strofa|2 ritornello|3 bridge.|Ora le metti in ordine
+A Premi HOME|le scene > page ARRANGE
+A Premi HOME ancora|la pagina Brano > page SONG
+A Premi i bianchi|1, 2, 3 e 2 > song 4
+A Premi PLAY|ascolta il tuo brano > play
+V Strofa, ritornello, bridge,|ritornello: una canzone!
+V Ora prova i throw, i muti e|il filtro mentre gira
+C Tenerlo|Per conservarlo:|ferma la musica, premi|SAVE e scegli un|progetto libero.
+R Hai fatto un dub|Ritmo, basso, skank,|eco, filtro, melodia,|scene e canzone.|Ora fallo tuo!
